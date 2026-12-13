@@ -1,0 +1,213 @@
+openapi: 3.0.3
+info:
+  title: catalog-service
+  description: Каталог книг и текущих цен.
+  version: 1.0.0
+servers:
+- url: http://127.0.0.1:8093
+  description: Локальный API Gateway
+security: []
+tags:
+- name: public
+  description: Операции через Gateway
+- name: internal
+  description: Межсервисные операции
+paths:
+  /api/v1/books:
+    get:
+      operationId: listBooks
+      summary: Получить страницу каталога
+      tags:
+      - public
+      description: Получить страницу каталога.
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BookPage'
+              example:
+                items:
+                - id: book-1
+                  title: Мастер и Маргарита
+                  author: Михаил Булгаков
+                  priceKopecks: 79900
+                  currency: RUB
+                page: 1
+                size: 20
+                total: 1
+        '422':
+          description: Ошибка проверки данных
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Ошибка проверки данных
+                status: 422
+                detail: Проверьте параметры или тело запроса.
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Сервис временно недоступен
+                status: 503
+                detail: Повторите запрос позже.
+      parameters:
+      - name: page
+        in: query
+        required: false
+        description: Номер страницы с единицы.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+          default: 1
+        example: 1
+      - name: size
+        in: query
+        required: false
+        description: Размер страницы.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        example: 20
+  /internal/v1/books/{book_id}:
+    get:
+      operationId: getBook
+      summary: Получить данные книги для заказа
+      tags:
+      - internal
+      description: Получить данные книги для заказа.
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Book'
+              example:
+                id: book-1
+                title: Мастер и Маргарита
+                author: Михаил Булгаков
+                priceKopecks: 79900
+                currency: RUB
+        '404':
+          description: Ресурс не найден
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Ресурс не найден
+                status: 404
+                detail: Запрошенная запись не существует.
+        '422':
+          description: Ошибка проверки данных
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Ошибка проверки данных
+                status: 422
+                detail: Проверьте параметры или тело запроса.
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Сервис временно недоступен
+                status: 503
+                detail: Повторите запрос позже.
+      servers:
+      - url: http://catalog:8000
+        description: Сервис во внутренней сети Docker
+      parameters:
+      - name: book_id
+        in: path
+        required: true
+        description: Идентификатор ресурса.
+        schema:
+          type: string
+          pattern: ^[a-zA-Z0-9-]+$
+        example: book-1
+components:
+  schemas:
+    Book:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          pattern: ^[a-zA-Z0-9-]+$
+        title:
+          type: string
+        author:
+          type: string
+        priceKopecks:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          enum:
+          - RUB
+      required:
+      - id
+      - title
+      - author
+      - priceKopecks
+      - currency
+    BookPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Book'
+        page:
+          type: integer
+          minimum: 1
+        size:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total:
+          type: integer
+          minimum: 0
+      required:
+      - items
+      - page
+      - size
+      - total
+    Problem:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+      required:
+      - type
+      - title
+      - status
+      - detail

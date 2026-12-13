@@ -1,0 +1,333 @@
+openapi: 3.0.3
+info:
+  title: payment-service
+  description: Регистрация платежей и получение результатов.
+  version: 1.0.0
+servers:
+- url: http://127.0.0.1:8093
+  description: Локальный API Gateway
+security: []
+tags:
+- name: public
+  description: Операции через Gateway
+- name: internal
+  description: Межсервисные операции
+paths:
+  /internal/v1/payments:
+    post:
+      operationId: createPayment
+      summary: Создать ожидающий платёж
+      tags:
+      - internal
+      description: Ключ должен совпадать с orderId. Повтор с теми же данными возвращает тот же платёж.
+      responses:
+        '201':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+              example:
+                id: 0beee337-bd15-478a-9c2a-a59ae4e2ff15
+                orderId: cc341a00-e468-4366-a41f-f8b9b11c8682
+                amountKopecks: 159800
+                currency: RUB
+                status: PENDING
+        '409':
+          description: Конфликт
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Конфликт
+                status: 409
+                detail: Операция конфликтует с текущим состоянием.
+        '422':
+          description: Ошибка проверки данных
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Ошибка проверки данных
+                status: 422
+                detail: Проверьте параметры или тело запроса.
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Сервис временно недоступен
+                status: 503
+                detail: Повторите запрос позже.
+      servers:
+      - url: http://payment:8000
+        description: Сервис во внутренней сети Docker
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: Ключ одной операции. При повторе запроса используйте тот же ключ.
+        schema:
+          type: string
+          format: uuid
+        example: cc341a00-e468-4366-a41f-f8b9b11c8682
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePayment'
+            example:
+              orderId: cc341a00-e468-4366-a41f-f8b9b11c8682
+              amountKopecks: 159800
+              currency: RUB
+  /api/v1/payments/{payment_id}/result:
+    put:
+      operationId: resolvePayment
+      summary: Передать результат учебной оплаты
+      tags:
+      - public
+      description: Имитирует платёжного провайдера на учебном стенде. Повтор того же результата безопасен. Противоположный
+        итог даёт 409.
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+              example:
+                id: 0beee337-bd15-478a-9c2a-a59ae4e2ff15
+                orderId: cc341a00-e468-4366-a41f-f8b9b11c8682
+                amountKopecks: 159800
+                currency: RUB
+                status: PAID
+        '404':
+          description: Ресурс не найден
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Ресурс не найден
+                status: 404
+                detail: Запрошенная запись не существует.
+        '409':
+          description: Конфликт
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Конфликт
+                status: 409
+                detail: Операция конфликтует с текущим состоянием.
+        '422':
+          description: Ошибка проверки данных
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Ошибка проверки данных
+                status: 422
+                detail: Проверьте параметры или тело запроса.
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Сервис временно недоступен
+                status: 503
+                detail: Повторите запрос позже.
+      parameters:
+      - name: payment_id
+        in: path
+        required: true
+        description: Идентификатор ресурса.
+        schema:
+          type: string
+          format: uuid
+        example: 0beee337-bd15-478a-9c2a-a59ae4e2ff15
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentResult'
+            example:
+              result: PAID
+components:
+  schemas:
+    Payment:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderId:
+          type: string
+          format: uuid
+        amountKopecks:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          enum:
+          - RUB
+        status:
+          type: string
+          enum:
+          - PENDING
+          - PAID
+          - DECLINED
+      required:
+      - id
+      - orderId
+      - amountKopecks
+      - currency
+      - status
+    CreatePayment:
+      type: object
+      additionalProperties: false
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        amountKopecks:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          enum:
+          - RUB
+      required:
+      - orderId
+      - amountKopecks
+      - currency
+    PaymentResult:
+      type: object
+      additionalProperties: false
+      properties:
+        result:
+          type: string
+          enum:
+          - PAID
+          - DECLINED
+      required:
+      - result
+    PaymentCompletedEvent:
+      description: 'Очередь order-service. Издатель: payment-service. Подписчик: order-service.'
+      type: object
+      additionalProperties: false
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        eventType:
+          type: string
+          enum:
+          - payment.completed
+        schemaVersion:
+          type: integer
+          enum:
+          - 1
+        occurredAt:
+          type: string
+          format: date-time
+        correlationId:
+          type: string
+          format: uuid
+        payload:
+          type: object
+          additionalProperties: false
+          properties:
+            orderId:
+              type: string
+              format: uuid
+            paymentId:
+              type: string
+              format: uuid
+          required:
+          - orderId
+          - paymentId
+      required:
+      - eventId
+      - eventType
+      - schemaVersion
+      - occurredAt
+      - correlationId
+      - payload
+    PaymentFailedEvent:
+      description: 'Очередь order-service. Издатель: payment-service. Подписчик: order-service.'
+      type: object
+      additionalProperties: false
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        eventType:
+          type: string
+          enum:
+          - payment.failed
+        schemaVersion:
+          type: integer
+          enum:
+          - 1
+        occurredAt:
+          type: string
+          format: date-time
+        correlationId:
+          type: string
+          format: uuid
+        payload:
+          type: object
+          additionalProperties: false
+          properties:
+            orderId:
+              type: string
+              format: uuid
+            paymentId:
+              type: string
+              format: uuid
+          required:
+          - orderId
+          - paymentId
+      required:
+      - eventId
+      - eventType
+      - schemaVersion
+      - occurredAt
+      - correlationId
+      - payload
+    Problem:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+      required:
+      - type
+      - title
+      - status
+      - detail

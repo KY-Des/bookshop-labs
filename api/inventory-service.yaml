@@ -1,0 +1,324 @@
+openapi: 3.0.3
+info:
+  title: inventory-service
+  description: Остатки и резервы экземпляров.
+  version: 1.0.0
+servers:
+- url: http://127.0.0.1:8093
+  description: Локальный API Gateway
+security: []
+tags:
+- name: public
+  description: Операции через Gateway
+- name: internal
+  description: Межсервисные операции
+paths:
+  /api/v1/stock/{book_id}:
+    get:
+      operationId: getStock
+      summary: Получить доступный остаток
+      tags:
+      - public
+      description: Получить доступный остаток.
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Stock'
+              example:
+                bookId: book-1
+                available: 8
+        '404':
+          description: Ресурс не найден
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Ресурс не найден
+                status: 404
+                detail: Запрошенная запись не существует.
+        '422':
+          description: Ошибка проверки данных
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Ошибка проверки данных
+                status: 422
+                detail: Проверьте параметры или тело запроса.
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Сервис временно недоступен
+                status: 503
+                detail: Повторите запрос позже.
+      parameters:
+      - name: book_id
+        in: path
+        required: true
+        description: Идентификатор ресурса.
+        schema:
+          type: string
+          pattern: ^[a-zA-Z0-9-]+$
+        example: book-1
+  /internal/v1/reservations/{order_id}:
+    put:
+      operationId: holdReservation
+      summary: Удержать экземпляры для заказа
+      tags:
+      - internal
+      description: Один резерв на заказ. Повтор с тем же заказом и количеством возвращает текущий резерв. Недостаток остатка
+        возвращает 409.
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+              example:
+                orderId: cc341a00-e468-4366-a41f-f8b9b11c8682
+                bookId: book-1
+                quantity: 2
+                status: HELD
+        '404':
+          description: Ресурс не найден
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Ресурс не найден
+                status: 404
+                detail: Запрошенная запись не существует.
+        '409':
+          description: Конфликт
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Конфликт
+                status: 409
+                detail: Операция конфликтует с текущим состоянием.
+        '422':
+          description: Ошибка проверки данных
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Ошибка проверки данных
+                status: 422
+                detail: Проверьте параметры или тело запроса.
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Сервис временно недоступен
+                status: 503
+                detail: Повторите запрос позже.
+      servers:
+      - url: http://inventory:8000
+        description: Сервис во внутренней сети Docker
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        description: Идентификатор ресурса.
+        schema:
+          type: string
+          format: uuid
+        example: cc341a00-e468-4366-a41f-f8b9b11c8682
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookQuantity'
+            example:
+              bookId: book-1
+              quantity: 2
+  /internal/v1/reservations/{order_id}/status:
+    put:
+      operationId: resolveReservation
+      summary: Подтвердить или освободить резерв
+      tags:
+      - internal
+      description: Повтор того же результата безопасен. Изменение конечного статуса возвращает 409.
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+              example:
+                orderId: cc341a00-e468-4366-a41f-f8b9b11c8682
+                bookId: book-1
+                quantity: 2
+                status: COMMITTED
+        '404':
+          description: Ресурс не найден
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Ресурс не найден
+                status: 404
+                detail: Запрошенная запись не существует.
+        '409':
+          description: Конфликт
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Конфликт
+                status: 409
+                detail: Операция конфликтует с текущим состоянием.
+        '422':
+          description: Ошибка проверки данных
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Ошибка проверки данных
+                status: 422
+                detail: Проверьте параметры или тело запроса.
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Сервис временно недоступен
+                status: 503
+                detail: Повторите запрос позже.
+      servers:
+      - url: http://inventory:8000
+        description: Сервис во внутренней сети Docker
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        description: Идентификатор ресурса.
+        schema:
+          type: string
+          format: uuid
+        example: cc341a00-e468-4366-a41f-f8b9b11c8682
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReservationResult'
+            example:
+              status: COMMITTED
+components:
+  schemas:
+    Stock:
+      type: object
+      additionalProperties: false
+      properties:
+        bookId:
+          type: string
+          pattern: ^[a-zA-Z0-9-]+$
+        available:
+          type: integer
+          minimum: 0
+      required:
+      - bookId
+      - available
+    BookQuantity:
+      type: object
+      additionalProperties: false
+      properties:
+        bookId:
+          type: string
+          pattern: ^[a-zA-Z0-9-]+$
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100
+      required:
+      - bookId
+      - quantity
+    Reservation:
+      type: object
+      additionalProperties: false
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        bookId:
+          type: string
+          pattern: ^[a-zA-Z0-9-]+$
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100
+        status:
+          type: string
+          enum:
+          - HELD
+          - COMMITTED
+          - RELEASED
+      required:
+      - orderId
+      - bookId
+      - quantity
+      - status
+    ReservationResult:
+      type: object
+      additionalProperties: false
+      properties:
+        status:
+          type: string
+          enum:
+          - COMMITTED
+          - RELEASED
+      required:
+      - status
+    Problem:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+      required:
+      - type
+      - title
+      - status
+      - detail

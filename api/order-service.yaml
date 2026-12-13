@@ -1,0 +1,285 @@
+openapi: 3.0.3
+info:
+  title: order-service
+  description: Оформление заказов и координация оплаты и резерва.
+  version: 1.0.0
+servers:
+- url: http://127.0.0.1:8093
+  description: Локальный API Gateway
+security: []
+tags:
+- name: public
+  description: Операции через Gateway
+- name: internal
+  description: Межсервисные операции
+paths:
+  /api/v1/orders:
+    post:
+      operationId: createOrder
+      summary: Оформить заказ на одну позицию
+      tags:
+      - public
+      description: Повтор того же запроса возвращает текущий заказ с тем же id. Повтор ключа с другим телом возвращает 409.
+        Нехватка остатка отражается статусом CANCELLED. После ответа 503 повторите тот же запрос с исходным ключом.
+      responses:
+        '201':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              example:
+                id: cc341a00-e468-4366-a41f-f8b9b11c8682
+                bookId: book-1
+                quantity: 2
+                totalKopecks: 159800
+                currency: RUB
+                status: PENDING_PAYMENT
+                paymentId: 0beee337-bd15-478a-9c2a-a59ae4e2ff15
+                reason: null
+        '404':
+          description: Ресурс не найден
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Ресурс не найден
+                status: 404
+                detail: Запрошенная запись не существует.
+        '409':
+          description: Конфликт
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Конфликт
+                status: 409
+                detail: Операция конфликтует с текущим состоянием.
+        '422':
+          description: Ошибка проверки данных
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Ошибка проверки данных
+                status: 422
+                detail: Проверьте параметры или тело запроса.
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Сервис временно недоступен
+                status: 503
+                detail: Повторите запрос позже.
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        description: Ключ одной операции. При повторе запроса используйте тот же ключ.
+        schema:
+          type: string
+          format: uuid
+        example: 087abcc4-a40a-49e1-9cb6-dbb830ac6ef2
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrder'
+            example:
+              bookId: book-1
+              quantity: 2
+  /api/v1/orders/{order_id}:
+    get:
+      operationId: getOrder
+      summary: Прочитать текущее состояние заказа
+      tags:
+      - public
+      description: Прочитать текущее состояние заказа.
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+              example:
+                id: cc341a00-e468-4366-a41f-f8b9b11c8682
+                bookId: book-1
+                quantity: 2
+                totalKopecks: 159800
+                currency: RUB
+                status: PENDING_PAYMENT
+                paymentId: 0beee337-bd15-478a-9c2a-a59ae4e2ff15
+                reason: null
+        '404':
+          description: Ресурс не найден
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Ресурс не найден
+                status: 404
+                detail: Запрошенная запись не существует.
+        '422':
+          description: Ошибка проверки данных
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Ошибка проверки данных
+                status: 422
+                detail: Проверьте параметры или тело запроса.
+        '503':
+          description: Сервис временно недоступен
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Сервис временно недоступен
+                status: 503
+                detail: Повторите запрос позже.
+      parameters:
+      - name: order_id
+        in: path
+        required: true
+        description: Идентификатор ресурса.
+        schema:
+          type: string
+          format: uuid
+        example: cc341a00-e468-4366-a41f-f8b9b11c8682
+components:
+  schemas:
+    Order:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        bookId:
+          type: string
+          pattern: ^[a-zA-Z0-9-]+$
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100
+        totalKopecks:
+          type: integer
+          minimum: 0
+        currency:
+          type: string
+          enum:
+          - RUB
+        status:
+          type: string
+          enum:
+          - PROCESSING
+          - PENDING_PAYMENT
+          - CONFIRMED
+          - CANCELLED
+        paymentId:
+          type: string
+          nullable: true
+          format: uuid
+        reason:
+          type: string
+          nullable: true
+          enum:
+          - null
+          - OUT_OF_STOCK
+          - PAYMENT_DECLINED
+      required:
+      - id
+      - bookId
+      - quantity
+      - totalKopecks
+      - currency
+      - status
+      - paymentId
+      - reason
+    CreateOrder:
+      type: object
+      additionalProperties: false
+      properties:
+        bookId:
+          type: string
+          pattern: ^[a-zA-Z0-9-]+$
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100
+      required:
+      - bookId
+      - quantity
+    OrderConfirmedEvent:
+      description: 'Очередь notification-service. Издатель: order-service. Подписчик: notification-service.'
+      type: object
+      additionalProperties: false
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        eventType:
+          type: string
+          enum:
+          - order.confirmed
+        schemaVersion:
+          type: integer
+          enum:
+          - 1
+        occurredAt:
+          type: string
+          format: date-time
+        correlationId:
+          type: string
+          format: uuid
+        payload:
+          type: object
+          additionalProperties: false
+          properties:
+            orderId:
+              type: string
+              format: uuid
+          required:
+          - orderId
+      required:
+      - eventId
+      - eventType
+      - schemaVersion
+      - occurredAt
+      - correlationId
+      - payload
+    Problem:
+      type: object
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+      required:
+      - type
+      - title
+      - status
+      - detail
