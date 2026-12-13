@@ -1,0 +1,321 @@
+{
+  "info": {
+    "name": "Магазин книг. Лабораторная №4",
+    "description": "Все запросы идут через Gateway. После результата оплаты итоговый статус появляется асинхронно.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8093"
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    },
+    {
+      "key": "paymentId",
+      "value": ""
+    },
+    {
+      "key": "orderKey",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Каталог",
+      "item": [
+        {
+          "name": "Первая страница",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/books?page=1&size=2"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Успешная оплата",
+      "item": [
+        {
+          "name": "1. Остаток до заказа",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/stock/book-1"
+          }
+        },
+        {
+          "name": "2. Создать заказ",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/orders",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{orderKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"bookId\": \"book-1\", \"quantity\": 1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"orderKey\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Заказ создан\", () => pm.response.to.have.status(201));",
+                  "const order = pm.response.json();",
+                  "pm.collectionVariables.set(\"orderId\", order.id);",
+                  "pm.collectionVariables.set(\"paymentId\", order.paymentId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Повторить с тем же ключом",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/orders",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{orderKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"bookId\": \"book-1\", \"quantity\": 1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Тот же заказ\", () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"orderId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Передать результат оплаты",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/v1/payments/{{paymentId}}/result",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"result\": \"PAID\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5. Проверить заказ",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/orders/{{orderId}}"
+          }
+        },
+        {
+          "name": "6. Проверить итоговый остаток",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/stock/book-1"
+          }
+        },
+        {
+          "name": "7. Проверить уведомление",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/notifications?orderId={{orderId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Отказ и компенсация",
+      "item": [
+        {
+          "name": "1. Остаток до заказа",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/stock/book-2"
+          }
+        },
+        {
+          "name": "2. Создать заказ",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/orders",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{orderKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"bookId\": \"book-2\", \"quantity\": 1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"orderKey\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Заказ создан\", () => pm.response.to.have.status(201));",
+                  "const order = pm.response.json();",
+                  "pm.collectionVariables.set(\"orderId\", order.id);",
+                  "pm.collectionVariables.set(\"paymentId\", order.paymentId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Повторить с тем же ключом",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/orders",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{orderKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"bookId\": \"book-2\", \"quantity\": 1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Тот же заказ\", () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get(\"orderId\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Передать результат оплаты",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/api/v1/payments/{{paymentId}}/result",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"result\": \"DECLINED\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5. Проверить заказ",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/orders/{{orderId}}"
+          }
+        },
+        {
+          "name": "6. Проверить итоговый остаток",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/stock/book-2"
+          }
+        },
+        {
+          "name": "7. Проверить уведомление",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/notifications?orderId={{orderId}}"
+          }
+        }
+      ]
+    }
+  ]
+}

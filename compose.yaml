@@ -1,0 +1,50 @@
+name: bookshop-labs
+
+x-base: &base
+  image: bookshop-labs:local
+  build: .
+  networks: [private]
+
+services:
+  gateway:
+    <<: *base
+    networks: [edge, private]
+    ports:
+      - "127.0.0.1:8093:8000"
+  catalog:
+    <<: *base
+    command: [python, -m, uvicorn, "services.catalog:app", --host, "0.0.0.0", --port, "8000"]
+    volumes: [catalog-data:/data]
+  inventory:
+    <<: *base
+    command: [python, -m, uvicorn, "services.inventory:app", --host, "0.0.0.0", --port, "8000"]
+    volumes: [inventory-data:/data]
+  order:
+    <<: *base
+    command: [python, -m, uvicorn, "services.order:app", --host, "0.0.0.0", --port, "8000"]
+    volumes: [order-data:/data]
+  payment:
+    <<: *base
+    command: [python, -m, uvicorn, "services.payment:app", --host, "0.0.0.0", --port, "8000"]
+    volumes: [payment-data:/data]
+  notification:
+    <<: *base
+    command: [python, -m, uvicorn, "services.notification:app", --host, "0.0.0.0", --port, "8000"]
+    volumes: [notification-data:/data]
+  broker:
+    <<: *base
+    command: [python, -m, uvicorn, "mocks.broker:app", --host, "0.0.0.0", --port, "8000"]
+    volumes: [broker-data:/data]
+
+networks:
+  edge: {}
+  private:
+    internal: true
+
+volumes:
+  catalog-data: {}
+  inventory-data: {}
+  order-data: {}
+  payment-data: {}
+  notification-data: {}
+  broker-data: {}
