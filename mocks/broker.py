@@ -41,3 +41,17 @@ def ack(queue: str, event_id: UUID):
     with store.open(write=True) as db:
         db.execute("UPDATE deliveries SET ack=1 WHERE queue=? AND eventId=?", (queue, str(event_id)))
     return {"ack": str(event_id)}
+
+
+@app.get("/diagnostics/orders/{order_id}/events", include_in_schema=False)
+def inspect_events(order_id: UUID):
+    """События заказа и данные об их обработке из журнала брокера."""
+    with store.open() as db:
+        rows = db.execute(
+            """SELECT eventId, queue, ack, json_extract(message, '$.eventType') AS eventType
+               FROM deliveries
+               WHERE json_extract(message, '$.correlationId') = ?
+               ORDER BY seq""",
+            (str(order_id),),
+        ).fetchall()
+    return [dict(row) for row in rows]

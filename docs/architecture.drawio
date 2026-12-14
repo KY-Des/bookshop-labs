@@ -77,7 +77,7 @@
         <mxCell id="20" value="Платёжный провайдер" style="rounded=1;whiteSpace=wrap;html=0;arcSize=20;fillColor=#ffffff;strokeColor=#215aaa;strokeWidth=2;fontColor=#15283e;fontSize=16;fontStyle=1;" parent="1" vertex="1">
           <mxGeometry x="1040" y="124" width="265" height="48" as="geometry" />
         </mxCell>
-        <mxCell id="21" value="API Gateway · :8093" style="rounded=1;whiteSpace=wrap;html=0;arcSize=20;fillColor=#e1edfc;strokeColor=#215aaa;strokeWidth=2;fontColor=#15283e;fontSize=16;fontStyle=1;" parent="1" vertex="1">
+        <mxCell id="21" value="API Gateway · :8094" style="rounded=1;whiteSpace=wrap;html=0;arcSize=20;fillColor=#e1edfc;strokeColor=#215aaa;strokeWidth=2;fontColor=#15283e;fontSize=16;fontStyle=1;" parent="1" vertex="1">
           <mxGeometry x="600" y="206" width="300" height="58" as="geometry" />
         </mxCell>
         <mxCell id="22" value="" style="edgeStyle=none;strokeWidth=2;strokeColor=#215aaa;dashed=0;endArrow=block;endFill=1;" parent="1" edge="1">

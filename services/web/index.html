@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Магазин книг — демонстрация ЛР №4</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/demo.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-inner">
+      <span class="course">Лабораторная №4</span>
+      <span class="health" id="health" role="status">Проверяем Gateway…</span>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <h1>Магазин книг</h1>
+      <p>Проведи покупку или отклони оплату и посмотри, как изменятся заказ и резерв.</p>
+    </div>
+
+    <div class="grid">
+      <section class="panel" aria-labelledby="control-title">
+        <h2 id="control-title">Оформление заказа</h2>
+        <label for="book">Книга</label>
+        <select id="book" disabled><option>Загружаем каталог…</option></select>
+        <p id="book-info" class="book-info"></p>
+
+        <div class="actions">
+          <button type="button" class="primary" id="create" disabled>Создать заказ</button>
+          <button type="button" id="repeat" disabled>Повторить запрос</button>
+        </div>
+
+        <div class="divider"></div>
+        <h3>Тестовая оплата</h3>
+        <div class="actions">
+          <button type="button" class="pay" id="paid" disabled>Подтвердить оплату</button>
+          <button type="button" class="decline" id="declined" disabled>Отклонить оплату</button>
+        </div>
+        <p id="feedback" class="feedback" role="status" aria-live="polite">Создай заказ, чтобы получить номер платежа.</p>
+      </section>
+
+      <section class="panel result" aria-labelledby="result-title">
+        <div class="section-head">
+          <h2 id="result-title">Состояние покупки</h2>
+          <button type="button" class="compact" id="refresh" disabled>Обновить</button>
+        </div>
+        <dl class="metrics">
+          <div><dt>Заказ</dt><dd id="order-status">—</dd></div>
+          <div><dt>Резерв</dt><dd id="reservation-status">—</dd></div>
+          <div><dt>Остаток до заказа</dt><dd id="stock-before">—</dd></div>
+          <div><dt>Доступно сейчас</dt><dd id="stock-now">—</dd></div>
+        </dl>
+        <dl class="ids">
+          <div><dt>ID заказа</dt><dd id="order-id">—</dd></div>
+          <div><dt>ID платежа</dt><dd id="payment-id">—</dd></div>
+          <div><dt>Idempotency-Key</dt><dd id="order-key">—</dd></div>
+        </dl>
+        <button type="button" class="compact" id="reset" disabled>Начать новый заказ</button>
+      </section>
+
+      <section class="panel" aria-labelledby="events-title">
+        <h2 id="events-title">События в брокере</h2>
+        <ol class="events" id="events"><li class="muted">События появятся после передачи результата оплаты.</li></ol>
+        <div class="divider"></div>
+        <h3>Журнал уведомлений</h3>
+        <ul class="notices" id="notices"><li class="muted">Пока записей нет.</li></ul>
+      </section>
+
+      <section class="panel" aria-labelledby="http-title">
+        <h2 id="http-title">Журнал HTTP-запросов</h2>
+        <ol class="requests" id="requests" aria-label="Последние запросы"></ol>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

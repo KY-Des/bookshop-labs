@@ -1,12 +1,34 @@
 import re
+from pathlib import Path
+from uuid import UUID
 
 import httpx
 from fastapi import Request
-from fastapi.responses import Response
+from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 
 from services.common import Problem, address, app_for, socket_path
 
 app = app_for("gateway")
+web = Path(__file__).with_name("web")
+app.mount("/assets", StaticFiles(directory=web), name="assets")
+
+
+@app.get("/")
+def demo_page():
+    return FileResponse(web / "index.html")
+
+
+@app.get("/demo/orders/{order_id}/events")
+async def demo_events(order_id: UUID, incoming: Request):
+    return await send("broker", incoming, f"/diagnostics/orders/{order_id}/events")
+
+
+@app.get("/demo/orders/{order_id}/reservation")
+async def demo_reservation(order_id: UUID, incoming: Request):
+    return await send("inventory", incoming, f"/diagnostics/orders/{order_id}/reservation")
+
+
 routes = (
     ("GET", re.compile(r"books"), "catalog"),
     ("GET", re.compile(r"stock/[A-Za-z0-9-]+"), "inventory"),
@@ -25,11 +47,15 @@ async def forward(path: str, incoming: Request):
     else:
         raise Problem(404, "Маршрут не открыт в API Gateway.")
 
+    return await send(service, incoming, "/api/v1/" + path)
+
+
+async def send(service: str, incoming: Request, path: str):
     headers = {name: incoming.headers[name] for name in ("content-type", "idempotency-key") if name in incoming.headers}
     try:
         transport = httpx.AsyncHTTPTransport(uds=socket_path(service))
         async with httpx.AsyncClient(timeout=10, trust_env=False, transport=transport) as client:
-            response = await client.request(incoming.method, address(service) + "/api/v1/" + path,
+            response = await client.request(incoming.method, address(service) + path,
                                             params=incoming.query_params, headers=headers,
                                             content=await incoming.body())
     except httpx.RequestError as error:

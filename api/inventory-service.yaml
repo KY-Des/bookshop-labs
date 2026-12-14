@@ -4,7 +4,7 @@ info:
   description: Остатки и резервы экземпляров.
   version: 1.0.0
 servers:
-- url: http://127.0.0.1:8093
+- url: http://127.0.0.1:8094
   description: Локальный API Gateway
 security: []
 tags:

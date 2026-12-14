@@ -62,3 +62,11 @@ def finish(order_id: UUID, body: InventoryResult):
             db.execute("UPDATE stock SET available=available+? WHERE bookId=?", (current["quantity"], current["bookId"]))
         db.execute("UPDATE reservations SET status=? WHERE orderId=?", (body.status, str(order_id)))
     return {**dict(current), "status": body.status}
+
+
+@app.get("/diagnostics/orders/{order_id}/reservation", include_in_schema=False)
+def inspect_reservation(order_id: UUID):
+    """Фактическое состояние резерва для экрана защиты."""
+    with store.open() as db:
+        row = db.execute("SELECT * FROM reservations WHERE orderId=?", (str(order_id),)).fetchone()
+    return dict(row) if row else None

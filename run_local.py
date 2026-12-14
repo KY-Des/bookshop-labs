@@ -102,7 +102,7 @@ def wait_until_ready(processes, socket_dir, local_ports):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--port", type=int, default=8093)
+    parser.add_argument("--port", type=int, default=8094)
     parser.add_argument("--data-dir", type=Path, default=Path(__file__).resolve().parent / ".data")
     args = parser.parse_args()
     with TemporaryDirectory(prefix="bookshop-", dir="/tmp") as sockets:
