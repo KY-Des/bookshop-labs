@@ -10,14 +10,42 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Python tests
+  integration:
+    name: Integration tests
     runs-on: ubuntu-latest
     steps:
-      - name: Download repository
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v6
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run integration tests
+        run: python -m unittest discover -s tests -p test_integration.py -v
+
+  service:
+    name: CI / ${{ matrix.service }}-service
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: catalog
+            tests: test_catalog.py
+          - service: inventory
+            tests: test_unit.py
+          - service: order
+            tests: test_order.py
+    env:
+      SERVICE: ${{ matrix.service }}
+      TEST_FILE: ${{ matrix.tests }}
+      IMAGE: bookshop-${{ matrix.service }}:ci
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set up Python
+        uses: actions/setup-python@v6
         with:
           python-version: '3.12'
           cache: pip
@@ -25,5 +53,16 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Check Python source files
         run: python -m compileall -q services mocks tests
-      - name: Run tests
-        run: python -m unittest discover -s tests -v
+      - name: Run service unit tests
+        run: python -m unittest discover -s tests -p "$TEST_FILE" -v
+      - name: Build Docker image
+        run: docker build --build-arg "APP_MODULE=services.$SERVICE" --tag "$IMAGE" .
+      - name: Start container
+        run: docker run --detach --name "$SERVICE" --publish 127.0.0.1:18080:8000 "$IMAGE"
+      - name: Check service health
+        shell: bash
+        run: |
+          response=$(curl --fail --silent --show-error --retry 10 --retry-all-errors \
+            --retry-delay 1 --max-time 2 http://127.0.0.1:18080/health)
+          printf '%s\n' "$response"
+          python -c 'import json, os, sys; assert json.load(sys.stdin) == {"status": "ok", "service": os.environ["SERVICE"] + "-service"}' <<< "$response"
