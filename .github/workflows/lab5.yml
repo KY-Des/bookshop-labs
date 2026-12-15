@@ -101,7 +101,7 @@ jobs:
         run: |
           docker load --input order-image.tar
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          image="ghcr.io/${GITHUB_REPOSITORY,,}/order-service:sha-$GITHUB_SHA"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:sha-$GITHUB_SHA"
           docker tag bookshop-order:ci "$image"
           docker push "$image"
           printf '### Опубликованный образ\n\n`%s`\n' "$image" >> "$GITHUB_STEP_SUMMARY"
