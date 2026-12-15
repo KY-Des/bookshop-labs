@@ -56,7 +56,10 @@ jobs:
       - name: Run service unit tests
         run: python -m unittest discover -s tests -p "$TEST_FILE" -v
       - name: Build Docker image
-        run: docker build --build-arg "APP_MODULE=services.$SERVICE" --tag "$IMAGE" .
+        run: |
+          docker build --build-arg "APP_MODULE=services.$SERVICE" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --tag "$IMAGE" .
       - name: Start container
         run: docker run --detach --name "$SERVICE" --publish 127.0.0.1:18080:8000 "$IMAGE"
       - name: Check service health
@@ -66,3 +69,39 @@ jobs:
             --retry-delay 1 --max-time 2 http://127.0.0.1:18080/health)
           printf '%s\n' "$response"
           python -c 'import json, os, sys; assert json.load(sys.stdin) == {"status": "ok", "service": os.environ["SERVICE"] + "-service"}' <<< "$response"
+      - name: Save tested order image
+        id: save_order
+        if: matrix.service == 'order' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker save --output order-image.tar "$IMAGE"
+      - name: Upload order image for publishing
+        if: steps.save_order.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: tested-order-image
+          path: order-image.tar
+          if-no-files-found: error
+          retention-days: 3
+
+  publish-order:
+    name: CD / Publish order-service
+    needs: [integration, service]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - name: Download tested order image
+        uses: actions/download-artifact@v7
+        with:
+          name: tested-order-image
+      - name: Publish image to GHCR
+        shell: bash
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker load --input order-image.tar
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/order-service:sha-$GITHUB_SHA"
+          docker tag bookshop-order:ci "$image"
+          docker push "$image"
+          printf '### Опубликованный образ\n\n`%s`\n' "$image" >> "$GITHUB_STEP_SUMMARY"
