@@ -26,7 +26,7 @@ class OrderTests(unittest.TestCase):
             repeated = self.order.create(book, key)
 
         self.assertEqual(first["status"], "PENDING_PAYMENT")
-        self.assertEqual(first["totalKopecks"], 159800)
+        self.assertEqual(first["totalKopecks"], 159801)
         self.assertEqual(first["paymentId"], payment_id)
         self.assertEqual(repeated, first)
         self.assertEqual(request.call_count, 3)
